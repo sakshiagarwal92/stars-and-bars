@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stars and Bars applet</title>
+<meta name="claude:search" content="An interactive maths applet on stars and bars for students of about 12. The student drags two pink bars along a row of chocolates to share them among three children, and each picture lights up a dot on a triangle board. Six short steps lead from first tries to rules such as at least 1 each and nobody more than 3. Chocolate brown, pink and gold.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Nunito:wght@400;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#20120c);--ink:light-dark(#2b1710,#f8ece4);--line:light-dark(#b99c8e,#7d5746);--btn:light-dark(#c2184f,#ff7fa3);--bt:light-dark(#fff,#2b1710);--ok:light-dark(#0b6b45,#7fe0b0);--soft:light-dark(#fde9ee,#3a1d1c);
+--choc:#4a2413;--gold:#ffc233;--bar:#ff7fa3;--c0:#6cc0ff;--c1:#74e3b5;--c2:#d3adff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Baloo 2",Nunito,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:26px}h2{font-size:30px;margin-bottom:10px}p{margin:0 0 12px}
+button,input,select{font:inherit;min-height:44px;border-radius:10px}
+button{font-weight:800;padding:6px 16px;border:0;background:var(--btn);color:var(--bt);cursor:pointer}
+input,select{border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px}input{width:130px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;padding:12px 20px}
+nav{display:flex;gap:6px}nav button{width:44px;padding:0;background:var(--soft);color:var(--ink)}nav button[aria-current]{background:var(--btn);color:var(--bt)}
+main{display:grid;grid-template-columns:minmax(0,1fr)}#ask,#check{padding:16px 20px}
+#stage{background:var(--choc);color:#fff;padding:22px 16px 18px;display:grid;grid-template-columns:minmax(0,1fr);align-content:center}#stage>*{width:100%;max-width:680px;margin-inline:auto}
+@media(min-width:900px){main{grid-template-columns:minmax(0,2fr) minmax(0,3fr);grid-template-rows:auto 1fr;min-height:calc(100vh - 68px)}#stage{grid-area:1/2/3/3;padding:32px}#ask{padding:32px 32px 0}#check{padding:12px 32px 32px}}
+/* the row: every piece sits in one numbered place */
+#row{position:relative;height:96px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#row>*{position:absolute;top:0;height:100%;transition:left .15s}
+.choc{display:grid;place-items:center;pointer-events:none}
+.choc i{width:86%;max-width:58px;aspect-ratio:1;border-radius:18%;background:#b9763f;box-shadow:inset 3px 3px 0 #dc9e66,inset -3px -3px 0 #85502a;display:grid;place-items:center;font-style:normal;font-size:clamp(17px,4.6vw,28px);color:var(--gold)}
+.bar{z-index:1;padding:0;min-height:0;background:none;cursor:grab;touch-action:none;color:var(--choc);font-size:15px}.bar:active{cursor:grabbing}
+.bar::before{content:attr(data-l);position:absolute;inset:0 calc(50% - 11px);border-radius:11px;background:var(--bar);display:grid;place-items:center}
+#nums{display:flex;margin-bottom:14px}#nums span{flex:1;text-align:center;font-size:14px;font-weight:700;border-top:5px solid;margin:0 2px}
+#plates{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-weight:700}
+#plates div{border-top:0;line-height:1.15}#plates b{display:block;font:700 38px/1.1 "Baloo 2",Nunito,sans-serif}
+svg{display:block;width:100%;height:auto;max-width:430px!important;margin-top:8px}svg text{font:700 17px Nunito,system-ui,sans-serif}
+.dot{cursor:pointer}#note{text-align:center;margin:6px auto 0}
+.tools{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:12px}.tools button{background:#fff;color:var(--choc)}
+.q{border-top:2px solid var(--line);padding:14px 0}.q p{font-weight:700}.r{display:flex;flex-wrap:wrap;gap:10px}.opts button{width:100%;text-align:left;font-weight:700;background:var(--soft);color:var(--ink)}
+.fb{margin:10px 0 0}.fb:empty{display:none}.fb.ok{color:var(--ok);font-weight:700}#own label{display:block;margin-bottom:10px}#own select{margin-left:8px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><h1>Stars and Bars</h1><nav id="nav" aria-label="Steps"></nav></header>
+<main>
+<section id="ask" aria-live="polite"></section>
+<section id="stage">
+  <div id="row"></div><div id="nums" aria-hidden="true"></div><div id="plates"></div>
+  <svg id="board" viewBox="0 0 430 300" role="img" aria-label="Board of dots. Each dot is one picture."></svg>
+  <p id="note" role="status"></p>
+  <div class="tools"><button id="swap">Swap bars A and B</button><button id="all">Colour every dot</button><button id="reset">Clear the dots</button></div>
+</section>
+<section id="check"></section>
+</main>
+<script>{
+const $ = id => document.getElementById(id);
+const NAMES = ['Aarav', 'Riya', 'Kabir'];
+
+// ---------- 1. The state: everything on screen is drawn from these ----------
+let step = 0;
+let chocs = 7;          // how many chocolates
+let bars = [3, 6];      // the place of bar A and bar B, counted from 0
+let min = 0, max = 99;  // the rule for each child
+let seen = new Set();   // pictures made so far in this step
+let goal = 0;           // which target in step 1
+
+// ---------- 2. The maths ----------
+// The bars cut the row into three parts. Each part is one child's share.
+function shares() {
+  const [p, q] = [...bars].sort((x, y) => x - y);
+  return [p, q - p - 1, chocs + 1 - q];
+}
+// Every possible picture: choose a place for one bar, then a later place for the other.
+function everyWay() {
+  const ways = [];
+  for (let p = 0; p <= chocs; p++)
+    for (let q = p + 1; q <= chocs + 1; q++) ways.push([p, q - p - 1, chocs + 1 - q]);
+  return ways;
+}
+// Which children break the rule in this picture?
+const breakers = way => [0, 1, 2].filter(i => way[i] < min || way[i] > max);
+
+// ---------- 3. The six steps ----------
+const GOALS = [[2, 4, 1], [5, 0, 2], [0, 3, 4]];
+const STEPS = [
+ {title: 'Share the chocolates', text: () => goal < 3
+    ? `<p>There are 7 identical chocolates. Drag the pink bars to share them.</p><p>Can you make this? <b>${GOALS[goal].map((n, i) => `${NAMES[i]} ${n}`).join(', ')}</b></p>`
+    : '<p>You made all three. Each time you moved a bar, a new picture gave a new way of sharing.</p>',
+  qs: [{q: 'A friend makes a picture where the two bars touch. What does it mean?', opts: ['It is a mistake. Bars cannot touch.', 'Riya gets no chocolates.', 'Kabir gets no chocolates.'], a: 1,
+    yes: 'Yes. Nothing is between the bars, and that is Riya’s part.', no: 'Try it. Drag the bars until they touch, then look at the three numbers.'}]},
+ {title: 'Find every way', text: () => '<p>Guess first: in how many ways can the 3 children share 7 chocolates?</p><p>Now drag. Each new picture adds a dot to the board, always in its own spot. Tap a dot to see its picture again.</p>'
+    + (seen.size >= 8 ? '<p><b>Do you see gaps?</b> Keep one bar still and slide only the other. What shape do the dots make?</p>' : ''),
+  qs: [{q: 'How many ways are there in all?', a: 36, yes: 'Yes, 36. How can you be sure that none are missing? Look at the rows: 1, 2, 3 and so on.',
+    no: 'Not yet. Look for gaps in the shape. Each full row has one more dot than the row above it.', wrong: {72: 'That is exactly double. Step 3 will show you why.'}}]},
+ {title: 'Count without dragging', text: () => '<p>The row has 9 places. You only choose where the 2 bars go, and the chocolates fill the rest.</p><p>Bar A can go in any of 9 places. Then bar B has 8 places left. That makes 9 × 8 = 72. But the board has fewer dots than that!</p><p>Press <b>Swap bars A and B</b>. What changes for the children?</p>',
+  qs: [{q: 'So why is 72 too many?', opts: ['Some of the pictures break a rule.', 'There are 2 bars but 3 children.', 'Every picture was counted twice.'], a: 2,
+     yes: 'Yes. A then B, or B then A, gives the same picture. So the answer is 72 ÷ 2.', no: 'Press Swap again and watch the three numbers. Do they change?'},
+   {q: 'Try it with no dragging. 3 children share only 4 chocolates. How many ways?', a: 15, yes: 'Yes. 6 places, so 6 × 5 ÷ 2 = 15. Remember this number.',
+     no: 'How many places does the row have now? Count the chocolates and the bars.', wrong: {30: 'Did you count each picture twice?', 6: 'That may be the number of places. Now choose 2 of them for the bars.', 10: 'Did you count both bars when you counted the places?'}}]},
+ {title: 'Everyone gets at least 1', min: 1, text: () => '<p>New rule: nobody goes home with none.</p><p>Drag to test pictures. A <b>gold</b> dot follows the rule. Other dots show the colour of the child who got none.</p><p>Where must the bars not go?</p>',
+  qs: [{q: 'How many pictures follow the rule?', a: 15, yes: 'Yes, 15. The gold dots make a smaller triangle.', no: 'Colour more dots, then count only the gold ones.', wrong: {36: 'That counts every picture, even the ones that break the rule.'}},
+   {q: '15 is also the answer for sharing only 4 chocolates. Why are they the same?', opts: ['Give each child 1 first. Then 4 are left to share.', 'It is just luck.', 'Because 3 children and 1 rule make 4.'], a: 0,
+     yes: 'Yes. After you give out 3, the rule can never be broken.', no: 'What could you do before you start sharing, so that nobody can end up with none?'}]},
+ {title: 'Nobody gets more than 3', max: 3, text: () => '<p>New rule: 3 chocolates is the most anyone can have.</p><p>Drag to test pictures. <b>Gold</b> follows the rule. Other dots show the colour of the child who got too many.</p><p>Where do the bad pictures collect?</p>',
+  qs: [{q: 'In how many pictures does Aarav get too many?', a: 10, yes: 'Yes, 10. Give Aarav 4 first. Then 3 are left to share, so 5 × 4 ÷ 2 = 10.', no: 'Count the dots in Aarav’s colour, at the top.', wrong: {30: 'That is for all three children. Count only Aarav’s corner.'}},
+   {q: 'So how many pictures follow the rule?', a: 6, yes: 'Yes. 36 − 10 − 10 − 10 = 6.', no: 'The board has 36 dots. How many corners must you take away?', wrong: {26: 'You took away one corner. Can the other children break the rule too?'}}]},
+ {title: 'When corners overlap', chocs: 9, max: 3, open: true, text: () => `<p>Now there are 9 chocolates, and still nobody may get more than 3. There are 55 pictures.</p><p>Each corner has 21 bad dots, and 3 × 21 = 63. But 63 is more than 55! Look for dots with <b>two colours</b>.</p>
+    <div id="own"><label>Chocolates <select id="s-n">${options(3, 10, chocs)}</select></label><label>Each child gets at least <select id="s-min">${options(0, 3, min)}</select></label><label>and at most <select id="s-max">${options(1, 9, max)}<option value="99"${max === 99 ? ' selected' : ''}>no limit</option></select></label></div>`,
+  qs: [{q: 'With 9 chocolates and at most 3 each, how many dots have two colours?', a: 9, yes: 'Yes, 9. They were taken away twice, so add them back: 55 − 63 + 9 = 1.', no: 'Set it to 9 chocolates, at least 0 and at most 3. Then count the two-colour dots.', wrong: {3: 'That is one pair of children. How many pairs are there?'}},
+   {q: 'What does a two-colour dot mean?', opts: ['The picture is wrong.', 'Two children both got too many.', 'Two children got the same number.'], a: 1, yes: 'Yes. Always ask: can two children break the rule together?', no: 'Tap a two-colour dot and look at the three numbers.'}]}
+];
+function options(from, to, now) {
+  let s = '';
+  for (let n = from; n <= to; n++) s += `<option${n === now ? ' selected' : ''}>${n}</option>`;
+  return s;
+}
+
+// ---------- 4. Drawing ----------
+function buildRow() {                      // runs only when the number of chocolates changes
+  const w = 100 / (chocs + 2);
+  $('row').innerHTML = '<div class="choc"><i>★</i></div>'.repeat(chocs) + '<button class="bar" role="slider"></button>'.repeat(2);
+  for (const el of $('row').children) el.style.width = w + '%';
+  $('nums').innerHTML = Array.from({length: chocs + 2}, (_, i) => `<span>${i + 1}</span>`).join('');
+  document.querySelectorAll('.bar').forEach(connectBar);
+}
+function draw() {
+  const w = 100 / (chocs + 2), way = shares(), first = Math.min(...bars), last = Math.max(...bars);
+  let place = 0;                           // chocolates fill the places that have no bar
+  document.querySelectorAll('.choc').forEach(c => {
+    while (bars.includes(place)) place++;
+    c.style.left = place++ * w + '%';
+  });
+  document.querySelectorAll('.bar').forEach((b, i) => {
+    b.style.left = bars[i] * w + '%';
+    b.dataset.l = step === 2 ? 'AB'[i] : '';
+    for (const [k, v] of Object.entries({label: 'Bar ' + 'AB'[i], valuemin: 1, valuemax: chocs + 2, valuenow: bars[i] + 1,
+      valuetext: `Place ${bars[i] + 1}. ` + way.map((n, j) => `${NAMES[j]} ${n}`).join(', ')})) b.setAttribute('aria-' + k, v);
+  });
+  [...$('nums').children].forEach((s, i) => s.style.borderColor = bars.includes(i) ? 'var(--bar)' : `var(--c${i < first ? 0 : i < last ? 1 : 2})`);
+  $('plates').innerHTML = way.map((n, i) => `<div style="color:var(--c${i})"><b>${n}</b>${NAMES[i]}</div>`).join('');
+  drawBoard(way);
+}
+// The board is a triangle. Higher means more for Aarav, left more for Riya, right more for Kabir.
+function drawBoard(now) {
+  const s = STEPS[step], rule = min > 0 || max < 99, gap = 230 / chocs, r = Math.min(13, gap * .4);
+  $('board').style.display = step === 0 ? 'none' : '';
+  let out = '';
+  for (const way of everyWay()) {
+    const x = 215 + (way[2] - way[1]) * gap * .58, y = 34 + (chocs - way[0]) * gap, made = seen.has(way + '');
+    if (!made && !rule && step === 1) continue;        // step 2: a dot appears only when you find it
+    const bad = breakers(way), tested = made || s.open || !rule;
+    const col = !tested ? 'none' : bad.length ? `var(--c${bad[0]})` : 'var(--gold)';
+    out += `<g class="dot" data-w="${way}"><circle cx="${x}" cy="${y}" r="${gap / 2}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="${tested ? 'none' : '#a9806c'}" stroke-width="2"/>`
+      + (tested && bad[1] !== undefined ? `<path d="M${x} ${y - r}a${r} ${r} 0 0 1 0 ${2 * r}z" fill="var(--c${bad[1]})"/>` : '')
+      + (way + '' === now + '' ? `<circle cx="${x}" cy="${y}" r="${r + 3}" fill="none" stroke="#fff" stroke-width="3"/>` : '') + '</g>';
+  }
+  if (step > 1) out += `<text x="215" y="13" text-anchor="middle" fill="var(--c0)">most for Aarav</text><text x="10" y="296" fill="var(--c1)">most for Riya</text><text x="420" y="296" text-anchor="end" fill="var(--c2)">most for Kabir</text>`;
+  $('board').innerHTML = out;
+  $('note').textContent = step === 1 ? `Different pictures found: ${seen.size}` : '';
+}
+function drawText() { $('ask').innerHTML = `<h2>${STEPS[step].title}</h2>` + STEPS[step].text(); }
+
+// ---------- 5. Moving the bars ----------
+function moveBar(i, place) {
+  place = Math.max(0, Math.min(chocs + 1, place));
+  if (place === bars[1 - i] || place === bars[i]) return;   // two bars cannot share one place
+  bars[i] = place;
+  note();
+}
+function note() {                          // remember this picture, then redraw
+  const before = seen.size;
+  seen.add(shares() + '');
+  if (step === 1 && before < 8 && seen.size >= 8) drawText();
+  draw();
+}
+function letGo() {                         // step 1 checks the target when the bar is dropped
+  if (step === 0 && goal < 3 && shares() + '' === GOALS[goal] + '') { goal++; drawText(); }
+}
+function connectBar(b, i) {
+  b.onpointerdown = e => b.setPointerCapture(e.pointerId);
+  b.onpointermove = e => {
+    if (!b.hasPointerCapture(e.pointerId)) return;
+    const box = $('row').getBoundingClientRect();
+    moveBar(i, Math.floor((e.clientX - box.left) / box.width * (chocs + 2)));
+  };
+  b.onpointerup = letGo;
+  b.onkeydown = e => {
+    const d = {ArrowLeft: -1, ArrowRight: 1}[e.key];
+    if (!d) return;
+    e.preventDefault();
+    moveBar(i, bars[i] + d === bars[1 - i] ? bars[i] + 2 * d : bars[i] + d);   // jump over the other bar
+    letGo();
+  };
+}
+$('board').onclick = e => {                // tap a dot to see its picture
+  const g = e.target.closest('.dot');
+  if (!g) return;
+  const [a, r] = g.dataset.w.split(',').map(Number);
+  bars = [a, a + r + 1];
+  note();
+};
+$('swap').onclick = () => { bars.reverse(); draw(); };
+$('all').onclick = () => { everyWay().forEach(w => seen.add(w + '')); draw(); };
+$('reset').onclick = () => { seen = new Set([shares() + '']); drawText(); draw(); };
+
+// ---------- 6. Questions ----------
+function drawQuestions() {
+  $('check').innerHTML = STEPS[step].qs.map((q, i) => `<form class="q" data-i="${i}"><p id="q${i}">${q.q}</p>` + (q.opts
+    ? `<div class="r opts">${q.opts.map((o, k) => `<button value="${k}">${o}</button>`).join('')}</div>`
+    : `<div class="r"><input id="a${step}-${i}" aria-labelledby="q${i}" inputmode="numeric" autocomplete="off" placeholder="Your answer"><button>Check</button></div>`)
+    + '<p class="fb" role="status"></p></form>').join('') + (step < 5 ? '<button id="next">Next step</button>' : '');
+  if ($('next')) $('next').onclick = () => { go(step + 1); scrollTo(0, 0); };
+}
+$('check').onsubmit = e => {
+  e.preventDefault();
+  const f = e.target, q = STEPS[step].qs[f.dataset.i], fb = f.querySelector('.fb');
+  const v = q.opts ? e.submitter.value : f.querySelector('input').value.trim();
+  const right = v !== '' && Number(v) === q.a;
+  fb.className = right ? 'fb ok' : 'fb';
+  fb.textContent = right ? q.yes : !/^\d+$/.test(v) ? 'Type a whole number, such as 12.' : q.wrong?.[Number(v)] || q.no;
+};
+
+// ---------- 7. Changing step ----------
+function setUp(n, lo, hi) {
+  chocs = n; min = lo; max = hi;
+  bars = [Math.floor(n / 3) + (n === 7 ? 1 : 0), n - 1];
+  seen = new Set([shares() + '']);
+  buildRow(); draw();
+}
+function go(k) {
+  step = k;
+  const s = STEPS[k];
+  setUp(s.chocs || 7, s.min || 0, s.max || 99);
+  if (k === 0) goal = 0;
+  $('nav').innerHTML = STEPS.map((t, i) => `<button data-k="${i}" aria-label="Step ${i + 1}: ${t.title}"${i === k ? ' aria-current="step"' : ''}>${i + 1}</button>`).join('');
+  $('swap').hidden = k !== 2; $('all').hidden = k !== 3 && k !== 4; $('reset').hidden = k !== 1 && k !== 3 && k !== 4;
+  drawText(); drawQuestions();
+}
+$('nav').onclick = e => { const b = e.target.closest('button'); if (b) go(+b.dataset.k); };
+$('ask').onchange = () => setUp(+$('s-n').value, +$('s-min').value, +$('s-max').value);
+go(0);
+}</script></body></html>
