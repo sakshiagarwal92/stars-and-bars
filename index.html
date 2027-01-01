@@ -80,8 +80,8 @@ const breakers = way => [0, 1, 2].filter(i => way[i] < min || way[i] > max);
 const GOALS = [[2, 4, 1], [5, 0, 2], [0, 3, 4]];
 const STEPS = [
  {title: 'Share the chocolates', text: () => goal < 3
-    ? `<p>There are 7 identical chocolates. Drag the pink bars to share them.</p><p>Can you make this? <b>${GOALS[goal].map((n, i) => `${NAMES[i]} ${n}`).join(', ')}</b></p>`
-    : '<p>You made all three. Each time you moved a bar, a new picture gave a new way of sharing.</p>',
+    ? `<p>${goal ? '<b>Well done, that is right!</b> Here is the next one.' : 'There are 7 identical chocolates. Drag the pink bars to share them.'}</p><p>Can you make this? <b>${GOALS[goal].map((n, i) => `${NAMES[i]} ${n}`).join(', ')}</b></p>`
+    : '<p><b>Well done!</b> You made all three. Each time you moved a bar, a new picture gave a new way of sharing.</p>',
   qs: [{q: 'A friend makes a picture where the two bars touch. What does it mean?', opts: ['It is a mistake. Bars cannot touch.', 'Riya gets no chocolates.', 'Kabir gets no chocolates.'], a: 1,
     yes: 'Yes. Nothing is between the bars, and that is Riya’s part.', no: 'Try it. Drag the bars until they touch, then look at the three numbers.'}]},
  {title: 'Find every way', text: () => '<p>Guess first: in how many ways can the 3 children share 7 chocolates?</p><p>Now drag. Each new picture adds a dot to the board, always in its own spot. Tap a dot to see its picture again.</p>'
@@ -100,11 +100,20 @@ const STEPS = [
  {title: 'Nobody gets more than 3', max: 3, text: () => '<p>New rule: 3 chocolates is the most anyone can have.</p><p>Drag to test pictures. <b>Gold</b> follows the rule. Other dots show the colour of the child who got too many.</p><p>Where do the bad pictures collect?</p>',
   qs: [{q: 'In how many pictures does Aarav get too many?', a: 10, yes: 'Yes, 10. Give Aarav 4 first. Then 3 are left to share, so 5 × 4 ÷ 2 = 10.', no: 'Count the dots in Aarav’s colour, at the top.', wrong: {30: 'That is for all three children. Count only Aarav’s corner.'}},
    {q: 'So how many pictures follow the rule?', a: 6, yes: 'Yes. 36 − 10 − 10 − 10 = 6.', no: 'The board has 36 dots. How many corners must you take away?', wrong: {26: 'You took away one corner. Can the other children break the rule too?'}}]},
- {title: 'When corners overlap', chocs: 9, max: 3, open: true, text: () => `<p>Now there are 9 chocolates, and still nobody may get more than 3. There are 55 pictures.</p><p>Each corner has 21 bad dots, and 3 × 21 = 63. But 63 is more than 55! Look for dots with <b>two colours</b>.</p>
+ {title: 'When corners overlap', chocs: 9, max: 3, open: true, text: () => `<div id="story">${story()}</div>
     <div id="own"><label>Chocolates <select id="s-n">${options(3, 10, chocs)}</select></label><label>Each child gets at least <select id="s-min">${options(0, 3, min)}</select></label><label>and at most <select id="s-max">${options(1, 9, max)}<option value="99"${max === 99 ? ' selected' : ''}>no limit</option></select></label></div>`,
   qs: [{q: 'With 9 chocolates and at most 3 each, how many dots have two colours?', a: 9, yes: 'Yes, 9. They were taken away twice, so add them back: 55 − 63 + 9 = 1.', no: 'Set it to 9 chocolates, at least 0 and at most 3. Then count the two-colour dots.', wrong: {3: 'That is one pair of children. How many pairs are there?'}},
    {q: 'What does a two-colour dot mean?', opts: ['The picture is wrong.', 'Two children both got too many.', 'Two children got the same number.'], a: 1, yes: 'Yes. Always ask: can two children break the rule together?', no: 'Tap a two-colour dot and look at the three numbers.'}]}
 ];
+// Step 6: the words must match the numbers chosen in the menus.
+function story() {
+  if (chocs === 9 && min === 0 && max === 3)
+    return '<p>Now there are 9 chocolates, and still nobody may get more than 3. There are 55 pictures.</p><p>Each corner has 21 bad dots, and 3 × 21 = 63. But 63 is more than 55! Look for dots with <b>two colours</b>.</p>';
+  const ask = min > max ? '“At least” is bigger than “at most”, so no picture can follow this rule.'
+    : min === 0 && max >= chocs ? 'Every picture follows this rule, so every dot is gold.'
+    : 'Gold dots follow your rule. How many are there? Can you get the same number without counting dots?';
+  return `<p>This is your own puzzle, with ${chocs} chocolates. There are ${everyWay().length} pictures.</p><p>${ask}</p><p>To go back to the first puzzle, choose 9, 0 and 3.</p>`;
+}
 function options(from, to, now) {
   let s = '';
   for (let n = from; n <= to; n++) s += `<option${n === now ? ' selected' : ''}>${n}</option>`;
@@ -234,6 +243,9 @@ function go(k) {
   drawText(); drawQuestions();
 }
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) go(+b.dataset.k); };
-$('ask').onchange = () => setUp(+$('s-n').value, +$('s-min').value, +$('s-max').value);
+$('ask').onchange = () => {
+  setUp(+$('s-n').value, +$('s-min').value, +$('s-max').value);
+  $('story').innerHTML = story();
+};
 go(0);
 }</script></body></html>
