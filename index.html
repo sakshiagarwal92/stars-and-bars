@@ -87,15 +87,15 @@ const STEPS = [
  {title: 'Find every way', text: () => '<p>Guess first: in how many ways can the 3 children share 7 chocolates?</p><p>Now drag. Each new picture adds a dot to the board, always in its own spot. Tap a dot to see its picture again.</p>'
     + (seen.size >= 8 ? '<p><b>Do you see gaps?</b> Keep one bar still and slide only the other. What shape do the dots make?</p>' : ''),
   qs: [{q: 'How many ways are there in all?', a: 36, yes: 'Yes, 36. How can you be sure that none are missing? Look at the rows: 1, 2, 3 and so on.',
-    no: 'Not yet. Look for gaps in the shape. Each full row has one more dot than the row above it.', wrong: {72: 'That is exactly double. Step 3 will show you why.'}}]},
+    no: 'Not yet. Look for gaps in the shape. Each full row has one more dot than the row above it.', wrong: {72: 'That is too many. Could you have counted the same picture more than once?'}}]},
  {title: 'Count without dragging', text: () => '<p>The row has 9 places. You only choose where the 2 bars go, and the chocolates fill the rest.</p><p>Bar A can go in any of 9 places. Then bar B has 8 places left. That makes 9 × 8 = 72. But the board has fewer dots than that!</p><p>Press <b>Swap bars A and B</b>. What changes for the children?</p>',
   qs: [{q: 'So why is 72 too many?', opts: ['Some of the pictures break a rule.', 'There are 2 bars but 3 children.', 'Every picture was counted twice.'], a: 2,
      yes: 'Yes. A then B, or B then A, gives the same picture. So the answer is 72 ÷ 2.', no: 'Press Swap again and watch the three numbers. Do they change?'},
-   {q: 'Try it with no dragging. 3 children share only 4 chocolates. How many ways?', a: 15, yes: 'Yes. 6 places, so 6 × 5 ÷ 2 = 15. Remember this number.',
+   {q: 'Try it with no dragging. 3 children share only 4 chocolates. How many ways?', a: 15, yes: 'Yes. 6 places, so 6 × 5 ÷ 2 = 15.',
      no: 'How many places does the row have now? Count the chocolates and the bars.', wrong: {30: 'Did you count each picture twice?', 6: 'That may be the number of places. Now choose 2 of them for the bars.', 10: 'Did you count both bars when you counted the places?'}}]},
  {title: 'Everyone gets at least 1', min: 1, text: () => '<p>New rule: nobody goes home with none.</p><p>Drag to test pictures. A <b>gold</b> dot follows the rule. Other dots show the colour of the child who got none.</p><p>Where must the bars not go?</p>',
   qs: [{q: 'How many pictures follow the rule?', a: 15, yes: 'Yes, 15. The gold dots make a smaller triangle.', no: 'Colour more dots, then count only the gold ones.', wrong: {36: 'That counts every picture, even the ones that break the rule.'}},
-   {q: '15 is also the answer for sharing only 4 chocolates. Why are they the same?', opts: ['Give each child 1 first. Then 4 are left to share.', 'It is just luck.', 'Because 3 children and 1 rule make 4.'], a: 0,
+   {after: true, q: '15 is also the answer for sharing only 4 chocolates. Why are they the same?', opts: ['Give each child 1 first. Then 4 are left to share.', 'It is just luck.', 'Because 3 children and 1 rule make 4.'], a: 0,
      yes: 'Yes. After you give out 3, the rule can never be broken.', no: 'What could you do before you start sharing, so that nobody can end up with none?'}]},
  {title: 'Nobody gets more than 3', max: 3, text: () => '<p>New rule: 3 chocolates is the most anyone can have.</p><p>Drag to test pictures. <b>Gold</b> follows the rule. Other dots show the colour of the child who got too many.</p><p>Where do the bad pictures collect?</p>',
   qs: [{q: 'In how many pictures does Aarav get too many?', a: 10, yes: 'Yes, 10. Give Aarav 4 first. Then 3 are left to share, so 5 × 4 ÷ 2 = 10.', no: 'Count the dots in Aarav’s colour, at the top.', wrong: {30: 'That is for all three children. Count only Aarav’s corner.'}},
@@ -201,7 +201,7 @@ $('reset').onclick = () => { seen = new Set([shares() + '']); drawText(); draw()
 
 // ---------- 6. Questions ----------
 function drawQuestions() {
-  $('check').innerHTML = STEPS[step].qs.map((q, i) => `<form class="q" data-i="${i}"><p id="q${i}">${q.q}</p>` + (q.opts
+  $('check').innerHTML = STEPS[step].qs.map((q, i) => `<form class="q" data-i="${i}"${q.after ? ' hidden' : ''}><p id="q${i}">${q.q}</p>` + (q.opts
     ? `<div class="r opts">${q.opts.map((o, k) => `<button value="${k}">${o}</button>`).join('')}</div>`
     : `<div class="r"><input id="a${step}-${i}" aria-labelledby="q${i}" inputmode="numeric" autocomplete="off" placeholder="Your answer"><button>Check</button></div>`)
     + '<p class="fb" role="status"></p></form>').join('') + (step < 5 ? '<button id="next">Next step</button>' : '');
@@ -212,6 +212,7 @@ $('check').onsubmit = e => {
   const f = e.target, q = STEPS[step].qs[f.dataset.i], fb = f.querySelector('.fb');
   const v = q.opts ? e.submitter.value : f.querySelector('input').value.trim();
   const right = v !== '' && Number(v) === q.a;
+  if (right && f.nextElementSibling) f.nextElementSibling.hidden = false;   // an 'after' question waits for this
   fb.className = right ? 'fb ok' : 'fb';
   fb.textContent = right ? q.yes : !/^\d+$/.test(v) ? 'Type a whole number, such as 12.' : q.wrong?.[Number(v)] || q.no;
 };
