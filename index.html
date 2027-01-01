@@ -80,7 +80,7 @@ const breakers = way => [0, 1, 2].filter(i => way[i] < min || way[i] > max);
 const GOALS = [[2, 4, 1], [5, 0, 2], [0, 3, 4]];
 const STEPS = [
  {title: 'Share the chocolates', text: () => goal < 3
-    ? `<p>${goal ? '<b>Well done, that is right!</b> Here is the next one.' : 'There are 7 identical chocolates. Drag the pink bars to share them.'}</p><p>Can you make this? <b>${GOALS[goal].map((n, i) => `${NAMES[i]} ${n}`).join(', ')}</b></p>`
+    ? `<p>${goal ? '<b>Well done, that is right!</b> Here is the next one.' : 'There are 7 identical chocolates. Drag the pink bars to share them.'}</p><p>Each star is one chocolate. The bars separate the children’s shares. A child may get none.</p><p>Can you make this? <b>${GOALS[goal].map((n, i) => `${NAMES[i]} ${n}`).join(', ')}</b></p>`
     : '<p><b>Well done!</b> You made all three. Each time you moved a bar, a new picture gave a new way of sharing.</p>',
   qs: [{q: 'A friend makes a picture where the two bars touch. What does it mean?', opts: ['It is a mistake. Bars cannot touch.', 'Riya gets no chocolates.', 'Kabir gets no chocolates.'], a: 1,
     yes: 'Yes. Nothing is between the bars, and that is Riya’s part.', no: 'Try it. Drag the bars until they touch, then look at the three numbers.'}]},
@@ -99,7 +99,9 @@ const STEPS = [
      yes: 'Yes. After you give out 3, the rule can never be broken.', no: 'What could you do before you start sharing, so that nobody can end up with none?'}]},
  {title: 'Nobody gets more than 3', max: 3, text: () => '<p>New rule: 3 chocolates is the most anyone can have.</p><p>Drag to test pictures. <b>Gold</b> follows the rule. Other dots show the colour of the child who got too many.</p><p>Where do the bad pictures collect?</p>',
   qs: [{q: 'In how many pictures does Aarav get too many?', a: 10, yes: 'Yes, 10. Give Aarav 4 first. Then 3 are left to share, so 5 × 4 ÷ 2 = 10.', no: 'Count the dots in Aarav’s colour, at the top.', wrong: {30: 'That is for all three children. Count only Aarav’s corner.'}},
-   {q: 'So how many pictures follow the rule?', a: 6, yes: 'Yes. 36 − 10 − 10 − 10 = 6.', no: 'The board has 36 dots. How many corners must you take away?', wrong: {26: 'You took away one corner. Can the other children break the rule too?'}}]},
+   {q: 'So how many pictures follow the rule?', a: 6, yes: 'Yes. 36 − 10 − 10 − 10 = 6.', no: 'The board has 36 dots. How many corners must you take away?', wrong: {26: 'You took away one corner. Can the other children break the rule too?'}},
+   {after: true, q: 'Why does no dot here have two colours?', opts: ['Each child has a different colour.', 'Two children would need 8 chocolates, and there are only 7.', 'Only one child is allowed to break the rule.'], a: 1,
+     yes: 'Yes. 4 + 4 = 8, so two children can never both get too many. What if there were more chocolates? Step 6 shows you.', no: 'Suppose two children both got too many. What is the smallest number of chocolates they would need?'}]},
  {title: 'When corners overlap', chocs: 9, max: 3, open: true, text: () => `<div id="story">${story()}</div>
     <div id="own"><label>Chocolates <select id="s-n">${options(3, 10, chocs)}</select></label><label>Each child gets at least <select id="s-min">${options(0, 3, min)}</select></label><label>and at most <select id="s-max">${options(1, 9, max)}<option value="99"${max === 99 ? ' selected' : ''}>no limit</option></select></label></div>`,
   qs: [{q: 'With 9 chocolates and at most 3 each, how many dots have two colours?', a: 9, yes: 'Yes, 9. They were taken away twice, so add them back: 55 − 63 + 9 = 1.', no: 'Set it to 9 chocolates, at least 0 and at most 3. Then count the two-colour dots.', wrong: {3: 'That is one pair of children. How many pairs are there?'}},
@@ -209,11 +211,13 @@ $('all').onclick = () => { everyWay().forEach(w => seen.add(w + '')); draw(); };
 $('reset').onclick = () => { seen = new Set([shares() + '']); drawText(); draw(); };
 
 // ---------- 6. Questions ----------
+let answered = new Set();                  // questions answered correctly in this step
 function drawQuestions() {
+  answered = new Set();
   $('check').innerHTML = STEPS[step].qs.map((q, i) => `<form class="q" data-i="${i}"${q.after ? ' hidden' : ''}><p id="q${i}">${q.q}</p>` + (q.opts
     ? `<div class="r opts">${q.opts.map((o, k) => `<button value="${k}">${o}</button>`).join('')}</div>`
     : `<div class="r"><input id="a${step}-${i}" aria-labelledby="q${i}" inputmode="numeric" autocomplete="off" placeholder="Your answer"><button>Check</button></div>`)
-    + '<p class="fb" role="status"></p></form>').join('') + (step < 5 ? '<button id="next">Next step</button>' : '');
+    + '<p class="fb" role="status"></p></form>').join('') + (step < 5 ? '<button id="next">Next step</button>' : '<p id="end" class="fb ok" role="status"></p>');
   if ($('next')) $('next').onclick = () => { go(step + 1); scrollTo(0, 0); };
 }
 $('check').onsubmit = e => {
@@ -221,7 +225,12 @@ $('check').onsubmit = e => {
   const f = e.target, q = STEPS[step].qs[f.dataset.i], fb = f.querySelector('.fb');
   const v = q.opts ? e.submitter.value : f.querySelector('input').value.trim();
   const right = v !== '' && Number(v) === q.a;
-  if (right && f.nextElementSibling) f.nextElementSibling.hidden = false;   // an 'after' question waits for this
+  if (right) {
+    answered.add(+f.dataset.i);
+    // an 'after' question waits until every question above it is right
+    STEPS[step].qs.forEach((t, k) => { if (t.after && answered.size >= k) $('check').children[k].hidden = false; });
+    if ($('end') && answered.size === STEPS[step].qs.length) $('end').textContent = 'Well done, that was the last step! Now go back to the lesson.';
+  }
   fb.className = right ? 'fb ok' : 'fb';
   fb.textContent = right ? q.yes : !/^\d+$/.test(v) ? 'Type a whole number, such as 12.' : q.wrong?.[Number(v)] || q.no;
 };
